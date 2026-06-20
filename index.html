@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="description" content="日常のストレスをAI自動化の種にするアプリ">
+  <meta name="theme-color" content="#080c14">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="タネ">
+  <title>タネ</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:        #080c14;
+      --surface:   #0f1623;
+      --surface-2: #162435;
+      --border:    #1e2d45;
+      --primary:   #38bdf8;
+      --accent:    #a78bfa;
+      --text:      #e2e8f0;
+      --muted:     #64748b;
+      --success:   #4ade80;
+      --warning:   #fbbf24;
+      --danger:    #f87171;
+      --radius:    12px;
+      --radius-sm: 8px;
+      --trans:     0.2s ease;
+    }
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 14px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      overscroll-behavior: none;
+    }
+    #app { max-width: 480px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; }
+
+    /* Setup Banner */
+    #setup-banner {
+      background: linear-gradient(135deg, #130f22, #0b1a2e);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+    }
+    #setup-banner .b-icon { font-size: 18px; flex-shrink: 0; }
+    #setup-banner .b-text { flex: 1; }
+    #setup-banner .b-text strong { color: var(--primary); display: block; font-size: 13px; }
+    #setup-banner .b-text span  { color: var(--muted); font-size: 12px; }
+    #setup-banner .b-btn {
+      background: var(--primary); color: #080c14; border: none;
+      border-radius: var(--radius-sm); padding: 6px 14px;
+      font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; flex-shrink: 0;
+    }
+
+    /* Header */
+    #app-header {
+      padding: 16px 16px 12px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--bg); position: sticky; top: 0; z-index: 10;
+    }
+    .h-title { font-family: 'JetBrains Mono', monospace; font-size: 22px; font-weight: 500; letter-spacing: -0.5px; }
+    .h-title .accent { color: var(--primary); }
+    .h-sub { font-size: 11px; color: var(--muted); margin-top: 1px; }
+    .icon-btn {
+      background: none; border: 1px solid var(--border); border-radius: var(--radius-sm);
+      width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;
+      cursor: pointer; color: var(--muted); font-size: 16px; transition: all var(--trans);
+    }
+    .icon-btn:hover { border-color: var(--primary); color: var(--primary); }
+
+    /* Filter Tabs */
+    #filter-tabs { display: flex; gap: 8px; padding: 12px 16px; overflow-x: auto; scrollbar-width: none; }
+    #filter-tabs::-webkit-scrollbar { display: none; }
+    .tab {
+      background: none; border: 1px solid var(--border); border-radius: 20px;
+      padding: 5px 14px; font-size: 12px; font-weight: 500; color: var(--muted);
+      cursor: pointer; white-space: nowrap; transition: all var(--trans);
+    }
+    .tab:hover { border-color: var(--primary); color: var(--primary); }
+    .tab.active { background: var(--primary); border-color: var(--primary); color: #080c14; }
+    .tab-cnt {
+      display: inline-block; background: rgba(255,255,255,0.15); border-radius: 10px;
+      padding: 1px 6px; font-size: 10px; margin-left: 4px; font-family: 'JetBrains Mono', monospace;
+    }
+    .tab.active .tab-cnt { background: rgba(0,0,0,0.2); }
+
+    /* Main */
+    #main-content { flex: 1; padding: 8px 16px 100px; }
+    #whisper-list { display: flex; flex-direction: column; gap: 10px; }
+
+    /* Cards */
+    .w-card {
+      background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--border);
+      border-radius: var(--radius); padding: 14px; cursor: pointer;
+      transition: background var(--trans), transform var(--trans);
+      animation: fadeIn 0.25s ease; position: relative; overflow: hidden;
+    }
+    .w-card::after {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(135deg, transparent 70%, rgba(255,255,255,0.015));
+      pointer-events: none;
+    }
+    .w-card:hover { background: var(--surface-2); transform: translateY(-1px); }
+    .w-card[data-status="pending"]   { border-left-color: var(--warning); }
+    .w-card[data-status="exploring"] { border-left-color: var(--primary); }
+    .w-card[data-status="done"]      { border-left-color: var(--success); }
+    .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+    .card-body { font-size: 14px; line-height: 1.55; color: var(--text); flex: 1; word-break: break-word; }
+    .badge { font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 500; padding: 3px 8px; border-radius: 10px; white-space: nowrap; flex-shrink: 0; }
+    .badge.pending   { background: rgba(251,191,36,0.12); color: var(--warning); border: 1px solid rgba(251,191,36,0.25); }
+    .badge.exploring { background: rgba(56,189,248,0.12); color: var(--primary); border: 1px solid rgba(56,189,248,0.25); }
+    .badge.done      { background: rgba(74,222,128,0.12); color: var(--success); border: 1px solid rgba(74,222,128,0.25); }
+    .card-foot { display: flex; align-items: center; justify-content: space-between; }
+    .card-time { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--muted); }
+    .card-arrow { color: var(--muted); font-size: 13px; }
+
+    /* Empty State */
+    #empty-state { display: none; flex-direction: column; align-items: center; justify-content: center; padding: 64px 24px; text-align: center; gap: 14px; }
+    #empty-state.show { display: flex; }
+    .e-icon  { font-size: 52px; opacity: 0.35; }
+    .e-title { font-size: 16px; font-weight: 600; color: var(--text); }
+    .e-desc  { font-size: 13px; color: var(--muted); max-width: 270px; line-height: 1.7; }
+
+    /* FAB */
+    #fab {
+      position: fixed; bottom: 24px; right: 24px; width: 56px; height: 56px; border-radius: 50%;
+      background: linear-gradient(135deg, #38bdf8, #0ea5e9); border: none; color: #080c14;
+      font-size: 28px; font-weight: 300; line-height: 1; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 20px rgba(56,189,248,0.4); transition: all var(--trans); z-index: 20;
+    }
+    #fab:hover  { transform: scale(1.08); box-shadow: 0 6px 28px rgba(56,189,248,0.55); }
+    #fab:active { transform: scale(0.95); }
+
+    /* Overlays */
+    .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.65); backdrop-filter: blur(4px); z-index: 30; display: none; align-items: flex-end; }
+    .overlay.show   { display: flex; }
+    .overlay.center { align-items: center; justify-content: center; padding: 20px; }
+    .sheet {
+      background: var(--surface); border-top: 1px solid var(--border);
+      border-radius: var(--radius) var(--radius) 0 0; width: 100%; max-width: 480px;
+      margin: 0 auto; padding: 20px 16px 36px; animation: slideUp 0.25s ease;
+    }
+    .overlay.center .sheet { border-radius: var(--radius); border: 1px solid var(--border); max-height: 90vh; overflow-y: auto; }
+    @keyframes slideUp { from { transform: translateY(30px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    @keyframes fadeIn  { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .drag-handle { width: 36px; height: 4px; background: var(--border); border-radius: 2px; margin: 0 auto 18px; }
+    .sheet-title { font-size: 16px; font-weight: 600; color: var(--text); margin-bottom: 16px; }
+
+    /* Input */
+    #whisper-input {
+      width: 100%; background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); color: var(--text); font-family: 'Inter', sans-serif;
+      font-size: 15px; line-height: 1.6; padding: 12px; resize: none; min-height: 110px;
+      outline: none; transition: border-color var(--trans); -webkit-appearance: none;
+    }
+    #whisper-input:focus { border-color: var(--primary); }
+    #whisper-input::placeholder { color: var(--muted); }
+    .input-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+    #char-cnt { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--muted); transition: color var(--trans); }
+    #char-cnt.warn { color: var(--warning); }
+    #char-cnt.over { color: var(--danger); }
+
+    /* Settings */
+    .sec-label { font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 500; color: var(--primary); text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 10px; }
+    .form-row { margin-bottom: 12px; }
+    label.f-lbl { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .f-input {
+      width: 100%; background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); color: var(--text); font-family: 'JetBrains Mono', monospace;
+      font-size: 12px; padding: 8px 10px; outline: none; transition: border-color var(--trans); -webkit-appearance: none;
+    }
+    .f-input:focus { border-color: var(--primary); }
+    .f-input::placeholder { color: var(--muted); }
+    .f-hint { font-size: 11px; color: var(--muted); margin-top: 4px; line-height: 1.5; }
+    .sec-sep { height: 1px; background: var(--border); margin: 16px 0; }
+
+    /* Buttons */
+    .btn { border: none; border-radius: var(--radius-sm); padding: 10px 18px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all var(--trans); font-family: 'Inter', sans-serif; }
+    .btn-primary { background: var(--primary); color: #080c14; }
+    .btn-primary:hover    { opacity: 0.9; }
+    .btn-primary:disabled { opacity: 0.35; cursor: not-allowed; }
+    .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+    .btn-ghost:hover { color: var(--text); border-color: var(--text); }
+    .btn-row { display: flex; gap: 8px; justify-content: flex-end; }
+
+    /* Toast */
+    #toast {
+      position: fixed; bottom: 90px; left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 10px 18px; font-size: 13px; color: var(--text);
+      opacity: 0; transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 50; white-space: nowrap; pointer-events: none;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Loading */
+    .loading-wrap { display: flex; align-items: center; justify-content: center; padding: 48px; }
+    .spinner { width: 24px; height: 24px; border: 2px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin 0.75s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <div id="setup-banner">
+    <span class="b-icon">⚙️</span>
+    <div class="b-text">
+      <strong>セットアップが必要です</strong>
+      <span>Supabase に接続してください</span>
+    </div>
+    <button class="b-btn" onclick="showSettings()">設定する</button>
+  </div>
+
+  <header id="app-header">
+    <div>
+      <div class="h-title">タ<span class="accent">ネ</span></div>
+      <div class="h-sub">ストレスを種に変える</div>
+    </div>
+    <button class="icon-btn" onclick="showSettings()" title="設定">⚙</button>
+  </header>
+
+  <nav id="filter-tabs">
+    <button class="tab active" data-filter="all"       onclick="setFilter('all')">全て <span class="tab-cnt" id="cnt-all">0</span></button>
+    <button class="tab"        data-filter="pending"   onclick="setFilter('pending')">未着手 <span class="tab-cnt" id="cnt-pending">0</span></button>
+    <button class="tab"        data-filter="exploring" onclick="setFilter('exploring')">深掘り中 <span class="tab-cnt" id="cnt-exploring">0</span></button>
+    <button class="tab"        data-filter="done"      onclick="setFilter('done')">完了 <span class="tab-cnt" id="cnt-done">0</span></button>
+  </nav>
+
+  <main id="main-content">
+    <div id="whisper-list"></div>
+    <div id="empty-state">
+      <div class="e-icon">🌱</div>
+      <div class="e-title">まだ種がありませこ</div>
+      <div class="e-desc">右下の ＋ ボタンから、今感じているストルスや不満をひと言メモしてみましょう</div>
+    </div>
+  </main>
+
+  <button id="fab" onclick="showInput()" title="つぶやく">＋</button>
+
+  <!-- Input Modal -->
+  <div class="overlay" id="input-overlay" onclick="overlayClick(event,'input')">
+    <div class="sheet">
+      <div class="drag-handle"></div>
+      <div class="sheet-title">今、何にモヤっていますお���</div>
+      <textarea
+        id="whisper-input"
+        placeholder="例：毎朝同じファイルを手動でコピーしてるのが地味につらい…"
+        maxlength="200"
+        oninput="onType()"
+        onkeydown="onKeydown(event)"
+      ></textarea>
+      <div class="input-foot">
+        <span id="char-cnt">0 / 200</span>
+        <div class="btn-row">
+          <button class="btn btn-ghost"   onclick="hideInput()">キャンセル</button>
+          <button class="btn btn-primary" id="submit-btn" onclick="submitWhisper()" disabled>プールに追加</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="overlay center" id="settings-overlay" onclick="overlayClick(event,'settings')">
+    <div class="sheet">
+      <div class="sheet-title">⚙ 設定</div>
+
+      <div class="sec-label">Supabase 接続</div>
+      <div class="form-row">
+        <label class="f-lbl">Project URL</label>
+        <input type="url" class="f-input" id="sb-url" placeholder="https://xxxx.supabase.co">
+      </div>
+      <div class="form-row">
+        <label class="f-lbl">Anon Key</label>
+        <input type="password" class="f-input" id="sb-key" placeholder="eyJhbGci...">
+        <div class="f-hint">Supabase ダッシュボード → Project Settings → API から取得</div>
+      </div>
+
+      <div class="sec-sep"></div>
+
+      <div class="sec-label">Gemini API（Phase 2 で使用）</div>
+      <div class="form-row">
+        <label class="f-lbl">API Key</label>
+        <input type="password" class="f-input" id="gemini-key" placeholder="AIzaSy...">
+        <div class="f-hint">今は空欄でも OK。Phase 2 で深掘りチャットが使いるようになります</div>
+      </div>
+
+      <div class="btn-row" style="margin-top:16px">
+        <button class="btn btn-ghost"   onclick="hideSettings()">閉じる</button>
+        <button class="btn btn-primary" onclick="saveSettings()">保存して接続</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script>
+/* ================================================================
+   タネ — Phase 1
+   ================================================================ */
+const MAX_CHARS  = 200;
+const STATUS_JA  = { pending: '未着手', exploring: '深掘り中', done: '完了' };
+const KEYS       = { url: 'tane_sb_url', key: 'tane_sb_key', gemini: 'tane_gemini_key' };
+
+let currentFilter = 'all';
+let whispers      = [];
+let sb            = null;
+
+// Config
+function cfg() {
+  return {
+    url:    localStorage.getItem(KEYS.url)    || '',
+    key:    localStorage.getItem(KEYS.key)    || '',
+    gemini: localStorage.getItem(KEYS.gemini) || '',
+  };
+}
+function isConfigured() { const c = cfg(); return !!(c.url && c.key); }
+
+// Supabase
+function initSB() {
+  const c = cfg();
+  if (!c.url || !c.key) return false;
+  try { sb = supabase.createClient(c.url, c.key); return true; }
+  catch(e) { console.error('SB init:', e); return false; }
+}
+
+async function fetchAll() {
+  if (!sb) return;
+  showLoading();
+  try {
+    const { data, error } = await sb
+      .from('whispers')
+      .select('id, content, status, created_at')
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    whispers = data || [];
+  } catch(e) {
+    console.error('fetch:', e);
+    toast('データ取得に失敗 — ' + (e.message || '不明なエラー'));
+    whispers = [];
+  }
+  renderList();
+  renderCounts();
+}
+
+async function insertWhisper(content) {
+  const { data, error } = await sb
+    .from('whispers')
+    .insert([{ content, status: 'pending' }])
+    .select('id, content, status, created_at')
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+// Render
+function showLoading() {
+  document.getElementById('whisper-list').innerHTML =
+    '<div class="loading-wrap"><div class="spinner"></div></div>';
+  document.getElementById('empty-state').classList.remove('show');
+}
+
+function renderList() {
+  const list  = document.getElementById('whisper-list');
+  const empty = document.getElementById('empty-state');
+  const shown = currentFilter === 'all' ? whispers : whispers.filter(w => w.status === currentFilter);
+  if (!shown.length) { list.innerHTML = ''; empty.classList.add('show'); return; }
+  empty.classList.remove('show');
+  list.innerHTML = shown.map(cardHTML).join('');
+}
+
+function cardHTML(w) {
+  const label = STATUS_JA[w.status] || w.status;
+  return `
+    <div class="w-card" data-status="${w.status}" data-id="${w.id}">
+      <div class="card-top">
+        <div class="card-body">${esc(w.content)}</div>
+        <span class="badge ${w.status}">${label}</span>
+      </div>
+      <div class="card-foot">
+        <span class="card-time">${relTime(w.created_at)}</span>
+        <span class="card-arrow">›</span>
+      </div>
+    </div>`;
+}
+
+function renderCounts() {
+  const c = { all: whispers.length, pending: 0, exploring: 0, done: 0 };
+  whispers.forEach(w => { if (c[w.status] !== undefined) c[w.status]++; });
+  document.getElementById('cnt-all').textContent       = c.all;
+  document.getElementById('cnt-pending').textContent   = c.pending;
+  document.getElementById('cnt-exploring').textContent = c.exploring;
+  document.getElementById('cnt-done').textContent      = c.done;
+}
+
+// Filter
+function setFilter(f) {
+  currentFilter = f;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.filter === f));
+  renderList();
+}
+
+// Input modal
+function showInput() {
+  if (!isConfigured()) { toast('先に設定から Supabase を接続してください'); showSettings(); return; }
+  document.getElementById('input-overlay').classList.add('show');
+  setTimeout(() => document.getElementById('whisper-input').focus(), 80);
+}
+function hideInput() {
+  document.getElementById('input-overlay').classList.remove('show');
+  document.getElementById('whisper-input').value = '';
+  document.getElementById('char-cnt').textContent = '0 / ' + MAX_CHARS;
+  document.getElementById('char-cnt').className   = '';
+  document.getElementById('submit-btn').disabled  = true;
+  document.getElementById('submit-btn').textContent = 'プールに追加';
+}
+function onType() {
+  const len = document.getElementById('whisper-input').value.length;
+  const cnt = document.getElementById('char-cnt');
+  cnt.textContent = len + ' / ' + MAX_CHARS;
+  cnt.className   = len > MAX_CHARS ? 'over' : len >= MAX_CHARS * 0.8 ? 'warn' : '';
+  document.getElementById('submit-btn').disabled = (len === 0 || len > MAX_CHARS);
+}
+function onKeydown(e) {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); submitWhisper(); }
+}
+async function submitWhisper() {
+  const content = document.getElementById('whisper-input').value.trim();
+  if (!content) return;
+  const btn = document.getElementById('submit-btn');
+  btn.disabled = true; btn.textContent = '保存中…';
+  try {
+    const w = await insertWhisper(content);
+    whispers.unshift(w);
+    renderList(); renderCounts(); hideInput(); setFilter('all');
+    toast('✓ プールに追加しました');
+  } catch(e) {
+    console.error('insert:', e);
+    toast('保存に失敗 — ' + (e.message || '不明なエラー'));
+    btn.disabled = false; btn.textContent = 'プールに追加';
+  }
+}
+
+// Settings modal
+function showSettings() {
+  const c = cfg();
+  document.getElementById('sb-url').value     = c.url;
+  document.getElementById('sb-key').value     = c.key;
+  document.getElementById('gemini-key').value = c.gemini;
+  document.getElementById('settings-overlay').classList.add('show');
+}
+function hideSettings() { document.getElementById('settings-overlay').classList.remove('show'); }
+function saveSettings() {
+  const url    = document.getElementById('sb-url').value.trim();
+  const key    = document.getElementById('sb-key').value.trim();
+  const gemini = document.getElementById('gemini-key').value.trim();
+  if (!url || !key) { toast('URL と Anon Key は必須です'); return; }
+  localStorage.setItem(KEYS.url, url);
+  localStorage.setItem(KEYS.key, key);
+  if (gemini) localStorage.setItem(KEYS.gemini, gemini);
+  hideSettings();
+  document.getElementById('setup-banner').style.display = 'none';
+  if (initSB()) { toast('✓ Supabase に接続しました'); fetchAll(); }
+  else toast('接続に失敗すました。URL とキーを確認してください');
+}
+
+// Overlay background click
+function overlayClick(e, type) {
+  if (e.target !== e.currentTarget) return;
+  if (type === 'input')    hideInput();
+  if (type === 'settings') hideSettings();
+}
+
+// Toast
+let toastTmr = null;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  if (toastTmr) clearTimeout(toastTmr);
+  toastTmr = setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+// Helpers
+function esc(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+          .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function relTime(iso) {
+  const diff  = Date.now() - new Date(iso).getTime();
+  const mins  = Math.floor(diff / 60000);
+  const hours = Math.floor(diff / 3600000);
+  const days  = Math.floor(diff / 86400000);
+  if (mins  <  1) return 'たった今';
+  if (mins  < 60) return mins + '分前';
+  if (hours < 24) return hours + '時間前';
+  if (days  <  7) return days + '日前';
+  return new Date(iso).toLocaleDateString('ja-JP', { month: 'short', day: 'numeric' });
+}
+
+// PWA
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(e => console.warn('SW:', e)));
+}
+
+// Boot
+(function init() {
+  if (!isConfigured()) {
+    document.getElementById('setup-banner').style.display = 'flex';
+    document.getElementById('empty-state').classList.add('show');
+    setTimeout(showSettings, 400);
+    return;
+  }
+  if (initSB()) fetchAll();
+})();
+</script>
+</body>
+</html>
